@@ -8,7 +8,6 @@ export type SearchHit = {
   url: string;
   description: string | null;
   state: string | null;
-  audience: string[];
   tags: string[];
   score: number;
   snippets: string[];
@@ -74,12 +73,12 @@ export async function searchResources(
       from cand c
       join resources r on r.id = c.resource_id
     )
-    select r.id, r.title, r.url, r.description, r.state, r.audience, r.tags,
+    select r.id, r.title, r.url, r.description, r.state, r.tags,
            max(s.score) as score,
            (array_agg(s.content order by s.score desc))[1:3] as snippets
     from scored s
     join resources r on r.id = s.resource_id
-    group by r.id, r.title, r.url, r.description, r.state, r.audience, r.tags
+    group by r.id, r.title, r.url, r.description, r.state, r.tags
     order by score desc
     limit ${limit}
   `;

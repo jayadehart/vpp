@@ -9,7 +9,6 @@ export type QuestionSkeleton = EntrySkeletonType<
   {
     text: EntryFieldTypes.Symbol;
     helpText?: EntryFieldTypes.Text;
-    order: EntryFieldTypes.Integer;
     options?: EntryFieldTypes.Array<EntryFieldTypes.Symbol>;
     allowMultiple?: EntryFieldTypes.Boolean;
   },
@@ -22,7 +21,6 @@ export type ResourceSkeleton = EntrySkeletonType<
     url: EntryFieldTypes.Symbol;
     description?: EntryFieldTypes.Text;
     state?: EntryFieldTypes.Symbol;
-    audience?: EntryFieldTypes.Array<EntryFieldTypes.Symbol>;
     tags?: EntryFieldTypes.Array<EntryFieldTypes.Symbol>;
   },
   "resource"
@@ -32,7 +30,6 @@ export type Question = {
   id: string;
   text: string;
   helpText: string | null;
-  order: number;
   options: string[];
   allowMultiple: boolean;
 };
@@ -43,7 +40,6 @@ export type Resource = {
   url: string;
   description: string | null;
   state: string | null;
-  audience: string[];
   tags: string[];
 };
 
@@ -67,14 +63,13 @@ export async function getQuestions(): Promise<Question[]> {
 
   const entries = await client().getEntries<QuestionSkeleton>({
     content_type: "question",
-    order: ["fields.order"],
+    order: ["sys.createdAt"],
     limit: 200,
   });
   return entries.items.map((e) => ({
     id: e.sys.id,
     text: e.fields.text,
     helpText: e.fields.helpText ?? null,
-    order: e.fields.order,
     options: e.fields.options ?? [],
     allowMultiple: e.fields.allowMultiple ?? false,
   }));
@@ -116,7 +111,6 @@ function toResource(e: {
     url: string;
     description?: string;
     state?: string;
-    audience?: string[];
     tags?: string[];
   };
   return {
@@ -125,7 +119,6 @@ function toResource(e: {
     url: f.url,
     description: f.description ?? null,
     state: f.state?.trim() || null,
-    audience: f.audience ?? [],
     tags: f.tags ?? [],
   };
 }

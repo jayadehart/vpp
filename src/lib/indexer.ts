@@ -10,15 +10,14 @@ export type IndexStatus = "pending" | "indexed" | "partial" | "failed";
 /** Writes CMS metadata to the resources table and marks it for (re)indexing. */
 export async function upsertResource(r: Resource): Promise<void> {
   await sql`
-    insert into resources (id, title, url, description, state, audience, tags, index_status, updated_at)
+    insert into resources (id, title, url, description, state, tags, index_status, updated_at)
     values (${r.id}, ${r.title}, ${r.url}, ${r.description}, ${r.state},
-            ${r.audience}::text[], ${r.tags}::text[], 'pending', now())
+            ${r.tags}::text[], 'pending', now())
     on conflict (id) do update set
       title = excluded.title,
       url = excluded.url,
       description = excluded.description,
       state = excluded.state,
-      audience = excluded.audience,
       tags = excluded.tags,
       index_status = 'pending',
       attempts = 0,
@@ -42,11 +41,10 @@ export async function indexResource(id: string): Promise<IndexStatus> {
       title: string;
       url: string;
       description: string | null;
-      audience: string[];
       tags: string[];
       content_hash: string | null;
     }>
-  >`select title, url, description, audience, tags, content_hash from resources where id = ${id}`;
+  >`select title, url, description, tags, content_hash from resources where id = ${id}`;
   if (!row) throw new Error(`Resource ${id} not found`);
 
   let fetchError: string | null = null;
@@ -60,11 +58,8 @@ export async function indexResource(id: string): Promise<IndexStatus> {
 
   // Metadata goes into the first chunk's text so it contributes to search
   // naturally instead of through special-case boosts.
-  const meta = [
-    row.audience.length ? `For: ${row.audience.join(", ")}` : "",
-    row.tags.length ? `Topics: ${row.tags.join(", ")}` : "",
-  ].filter(Boolean);
-  const header = [row.title, row.description ?? "", ...meta].filter(Boolean).join("\n\n");
+  const topics = row.tags.length ? `Topics: ${row.tags.join(", ")}` : "";
+  const header = [row.title, row.description ?? "", topics].filter(Boolean).join("\n\n");
   const chunks = [header, ...chunkText(body).map((c) => `${row.title}\n\n${c}`)];
   const hash = createHash("sha256").update(chunks.join("\u0000")).digest("hex");
 
@@ -166,7 +161,7 @@ async function hasMetadataChanged(r: Resource): Promise<boolean> {
     select (title = ${r.title} and url = ${r.url}
       and description is not distinct from ${r.description}
       and state is not distinct from ${r.state}
-      and audience = ${r.audience}::text[] and tags = ${r.tags}::text[]) as same
+      and tags = ${r.tags}::text[]) as same
     from resources where id = ${r.id}
   `;
   return row ? !row.same : true;

@@ -10,7 +10,6 @@ create table if not exists resources (
   description   text,
   content       text,                         -- full extracted text of the URL, read by the agent
   state         text,                          -- null means not state specific (federal, general)
-  audience      text[] not null default '{}',
   tags          text[] not null default '{}',
   index_status  text not null default 'pending', -- pending | indexed | partial | failed
   index_error   text,

@@ -11,7 +11,6 @@ type Fields = ContentTypeProps["fields"];
 const questionFields: Fields = [
   { id: "text", name: "Question", type: "Symbol", required: true, localized: false },
   { id: "helpText", name: "Help text", type: "Text", required: false, localized: false },
-  { id: "order", name: "Order", type: "Integer", required: true, localized: false },
   {
     id: "options",
     name: "Options (leave empty for free text)",
@@ -35,14 +34,6 @@ const resourceFields: Fields = [
   },
   { id: "description", name: "Description", type: "Text", required: false, localized: false },
   { id: "state", name: "State (blank = federal / general)", type: "Symbol", required: false, localized: false },
-  {
-    id: "audience",
-    name: "Audience",
-    type: "Array",
-    required: false,
-    localized: false,
-    items: { type: "Symbol", validations: [] },
-  },
   { id: "tags", name: "Tags", type: "Array", required: false, localized: false, items: { type: "Symbol", validations: [] } },
 ];
 
@@ -63,7 +54,21 @@ async function main() {
 
   for (const ct of contentTypes) {
     const params = { contentTypeId: ct.id };
-    const existing = await client.contentType.get(params).catch(() => null);
+    let existing = await client.contentType.get(params).catch(() => null);
+
+    // Contentful refuses to delete a field outright: it must be published as
+    // omitted first, then removed in a second publish.
+    const wanted = new Set(ct.fields.map((f) => f.id));
+    const removed = existing?.fields.filter((f) => !wanted.has(f.id)) ?? [];
+    if (existing && removed.length) {
+      const omitted = await client.contentType.update(params, {
+        ...existing,
+        fields: existing.fields.map((f) => (wanted.has(f.id) ? f : { ...f, omitted: true })),
+      });
+      existing = await client.contentType.publish(params, omitted);
+      console.log(`omitted fields on "${ct.id}": ${removed.map((f) => f.id).join(", ")}`);
+    }
+
     const saved = existing
       ? await client.contentType.update(params, {
           ...existing,
@@ -85,7 +90,6 @@ async function main() {
     question: [
       { fieldId: "text", widgetId: "singleLine" },
       { fieldId: "helpText", widgetId: "multipleLine" },
-      { fieldId: "order", widgetId: "numberEditor", settings: { helpText: "Questions are shown in ascending order." } },
       { fieldId: "options", widgetId: "tagEditor", settings: { helpText: "Answer choices. Leave empty to show a free-text box." } },
       { fieldId: "allowMultiple", widgetId: "boolean" },
     ],
@@ -94,8 +98,7 @@ async function main() {
       { fieldId: "url", widgetId: "urlEditor", settings: { helpText: "Web page or PDF. Content is fetched and indexed on publish." } },
       { fieldId: "description", widgetId: "multipleLine", settings: { helpText: "What this resource covers. Used for search, so be specific." } },
       { fieldId: "state", widgetId: "singleLine", settings: { helpText: "Two-letter state code (VA). Leave blank for federal or general resources." } },
-      { fieldId: "audience", widgetId: "tagEditor", settings: { helpText: "Who this is for, e.g. homeowner, regulator, utility." } },
-      { fieldId: "tags", widgetId: "tagEditor", settings: { helpText: "Topics, e.g. policy guidance, infographic, incentives." } },
+      { fieldId: "tags", widgetId: "tagEditor", settings: { helpText: "Topics and audience, e.g. policy guidance, incentives, homeowner, regulator." } },
     ],
   };
 

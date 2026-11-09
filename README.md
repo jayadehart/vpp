@@ -55,8 +55,8 @@ Leave `options` empty for a free-text question.
 See `src/lib/search.ts`. Candidates come from the top vector matches unioned
 with the top full-text matches. Each candidate's score is a weighted sum of
 vector similarity, text rank, and a state-match boost (resources with no state
-count as a match). Resource audience and tags are indexed as text in the first
-chunk, so they influence search without special handling.
+count as a match). Resource tags are indexed as text in the first chunk, so
+they influence search without special handling.
 
 ## Scripts
 
