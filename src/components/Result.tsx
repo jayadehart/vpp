@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import Markdown from "react-markdown";
 import type { AgentDocument, AgentUIMessage, Mode } from "@/lib/agent";
 import { describeProfile, type Profile } from "@/lib/profile";
@@ -21,14 +21,15 @@ export function Result({
     () => new DefaultChatTransport<AgentUIMessage>({ api: "/api/agent", body: { profile, mode } }),
     [profile, mode],
   );
-  const { messages, sendMessage, status, error } = useChat<AgentUIMessage>({ transport });
+  const { messages, sendMessage, setMessages, status, error } = useChat<AgentUIMessage>({ transport });
 
-  const started = useRef(false);
+  // useChat aborts the in-flight request when this component unmounts, which
+  // React Strict Mode does once on mount in dev. Clear the aborted attempt in
+  // cleanup so the remount sends again instead of showing an empty result.
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
     void sendMessage({ text: "start" });
-  }, [sendMessage]);
+    return () => setMessages([]);
+  }, [sendMessage, setMessages]);
 
   const { documents, markdown, cited } = useMemo(() => {
     const parts = messages.filter((m) => m.role === "assistant").flatMap((m) => m.parts);
