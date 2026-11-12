@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const modeSchema = z.enum(["links", "summary"]);
+export type Mode = z.infer<typeof modeSchema>;
+
 /**
  * Built from the questionnaire. State comes from a built-in question and is
  * the only answer treated specially (resources are tagged by state). The

@@ -1,9 +1,9 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { streamText, type UIMessage, type UserModelMessage } from "ai";
-import { describeProfile, type Profile } from "./profile";
+import { describeProfile, type Mode, type Profile } from "./profile";
 import { getResourceDocuments, searchResources, type SearchHit } from "./search";
 
-export type Mode = "links" | "summary";
+export type { Mode };
 
 const MODELS: Record<Mode, string> = {
   links: "claude-haiku-5-5",
@@ -59,8 +59,8 @@ The documents attached are the resources our search found for this user. Read th
 ${output}`;
 }
 
-export async function runAgent(opts: { profile: Profile; mode: Mode; hits: SearchHit[] }) {
-  const { profile, mode, hits } = opts;
+export async function runAgent(opts: { profile: Profile; mode: Mode; hits: SearchHit[]; abortSignal?: AbortSignal }) {
+  const { profile, mode, hits, abortSignal } = opts;
   const docs = await getResourceDocuments(hits.map((h) => h.id));
 
   const documents: AgentDocument[] = docs.map((d, index) => ({ index, id: d.id, title: d.title, url: d.url }));
@@ -91,6 +91,7 @@ export async function runAgent(opts: { profile: Profile; mode: Mode; hits: Searc
   const result = streamText({
     model: anthropic(MODELS[mode]),
     messages: [user],
+    abortSignal,
   });
 
   return { result, documents };

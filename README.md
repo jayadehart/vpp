@@ -15,9 +15,12 @@ library of Virtual Power Plant resources and returns links or a cited summary.
 - **Voyage AI** for embeddings, **Claude** (Haiku for links, Sonnet for
   summaries) via the Vercel AI SDK.
 
-Answering a request: search picks the top resources for the profile, the
-app loads each one's full text, and a single Claude call reads them all and
-writes the answer. In summary mode the documents are sent with Anthropic's
+Answering a request: finishing the questionnaire creates a `runs` row and
+redirects to `/results/[id]`. On first visit the page streams the agent: search
+picks the top resources for the profile, the app loads each one's full text,
+and a single Claude call reads them all and writes the answer. The finished
+answer is saved on the row, so reloading or sharing the URL shows it without
+another model call. In summary mode the documents are sent with Anthropic's
 native citations enabled, so every claim links back to the resource it came
 from. See `src/lib/agent.ts` for the document and size limits.
 

@@ -4,24 +4,34 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo } from "react";
 import Markdown from "react-markdown";
-import type { AgentDocument, AgentUIMessage, Mode } from "@/lib/agent";
-import { describeProfile, type Profile } from "@/lib/profile";
-import { PrimaryButton } from "./Questionnaire";
+import type { AgentDocument, AgentUIMessage } from "@/lib/agent";
+import { describeProfile } from "@/lib/profile";
+import type { Run } from "@/lib/runs";
+import { PrimaryLink } from "./Questionnaire";
 
-export function Result({
-  profile,
-  mode,
-  onRestart,
-}: {
-  profile: Profile;
-  mode: Mode;
-  onRestart: () => void;
-}) {
-  const transport = useMemo(
-    () => new DefaultChatTransport<AgentUIMessage>({ api: "/api/agent", body: { profile, mode } }),
-    [profile, mode],
+export function Result({ run }: { run: Run }) {
+  return (
+    <div className="space-y-6">
+      <details className="text-sm text-zinc-500">
+        <summary className="cursor-pointer">Your profile</summary>
+        <pre className="mt-2 whitespace-pre-wrap font-sans">{describeProfile(run.profile)}</pre>
+      </details>
+      {run.answer ? (
+        <Answer run={run} messages={[run.answer]} working={false} />
+      ) : (
+        <StreamingAnswer run={run} />
+      )}
+    </div>
   );
-  const { messages, sendMessage, setMessages, status, error } = useChat<AgentUIMessage>({ transport });
+}
+
+/** First visit: ask the agent for this run. The server stores the answer when the stream ends. */
+function StreamingAnswer({ run }: { run: Run }) {
+  const transport = useMemo(
+    () => new DefaultChatTransport<AgentUIMessage>({ api: "/api/agent", body: { runId: run.id } }),
+    [run.id],
+  );
+  const { messages, sendMessage, setMessages, status, error } = useChat<AgentUIMessage>({ id: run.id, transport });
 
   // useChat aborts the in-flight request when this component unmounts, which
   // React Strict Mode does once on mount in dev. Clear the aborted attempt in
@@ -31,6 +41,21 @@ export function Result({
     return () => setMessages([]);
   }, [sendMessage, setMessages]);
 
+  const working = status === "submitted" || status === "streaming";
+
+  return (
+    <>
+      {error && (
+        <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          Something went wrong: {error.message}
+        </p>
+      )}
+      <Answer run={run} messages={messages} working={working} />
+    </>
+  );
+}
+
+function Answer({ run, messages, working }: { run: Run; messages: AgentUIMessage[]; working: boolean }) {
   const { documents, markdown, cited } = useMemo(() => {
     const parts = messages.filter((m) => m.role === "assistant").flatMap((m) => m.parts);
     const documents: AgentDocument[] =
@@ -38,25 +63,12 @@ export function Result({
     return { documents, ...renderWithCitations(parts, documents) };
   }, [messages]);
 
-  const working = status === "submitted" || status === "streaming";
-
   return (
-    <div className="space-y-6">
-      <details className="text-sm text-zinc-500">
-        <summary className="cursor-pointer">Your profile</summary>
-        <pre className="mt-2 whitespace-pre-wrap font-sans">{describeProfile(profile)}</pre>
-      </details>
-
+    <>
       {working && documents.length > 0 && !markdown && (
         <p className="text-sm text-zinc-500">Reading {documents.length} resources…</p>
       )}
       {working && documents.length === 0 && <p className="text-sm text-zinc-500">Searching…</p>}
-
-      {error && (
-        <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-          Something went wrong: {error.message}
-        </p>
-      )}
 
       {markdown && (
         <div className="prose prose-zinc max-w-none dark:prose-invert">
@@ -64,7 +76,7 @@ export function Result({
         </div>
       )}
 
-      {!working && mode === "summary" && documents.length > 0 && (
+      {!working && run.mode === "summary" && documents.length > 0 && (
         <section>
           <h3 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Resources</h3>
           <ol className="mt-2 space-y-1 text-sm">
@@ -81,8 +93,8 @@ export function Result({
         </section>
       )}
 
-      {!working && <PrimaryButton onClick={onRestart}>Start over</PrimaryButton>}
-    </div>
+      {!working && <PrimaryLink href="/">Start over</PrimaryLink>}
+    </>
   );
 }
 

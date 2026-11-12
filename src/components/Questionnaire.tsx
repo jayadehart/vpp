@@ -1,35 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { startRun } from "@/app/actions";
 import type { Question } from "@/lib/contentful";
-import type { Profile } from "@/lib/profile";
+import type { Mode, Profile } from "@/lib/profile";
 import { US_STATES } from "@/lib/states";
-import type { Mode } from "@/lib/agent";
-import { Result } from "./Result";
 
-type Step = { kind: "mode" } | { kind: "state" } | { kind: "question"; index: number } | { kind: "result" };
+type Step = { kind: "mode" } | { kind: "state" } | { kind: "question"; index: number };
 
 export function Questionnaire({ questions }: { questions: Question[] }) {
   const [mode, setMode] = useState<Mode>("summary");
   const [state, setState] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [step, setStep] = useState<Step>({ kind: "mode" });
+  const [pending, startTransition] = useTransition();
 
-  const restart = () => {
-    setState(null);
-    setAnswers({});
-    setStep({ kind: "mode" });
-  };
-
-  if (step.kind === "result") {
+  const finish = () => {
     const profile: Profile = {
       state,
       answers: questions
         .map((q) => ({ question: q.text, answer: (answers[q.id] ?? []).filter(Boolean).join(", ") }))
         .filter((a) => a.answer),
     };
-    return <Result profile={profile} mode={mode} onRestart={restart} />;
-  }
+    startTransition(() => startRun({ profile, mode }));
+  };
 
   if (step.kind === "mode") {
     return (
@@ -55,7 +50,7 @@ export function Questionnaire({ questions }: { questions: Question[] }) {
   }
 
   if (step.kind === "state") {
-    const next = () => setStep(questions.length ? { kind: "question", index: 0 } : { kind: "result" });
+    const next = () => (questions.length ? setStep({ kind: "question", index: 0 }) : finish());
     return (
       <div className="space-y-6">
         <h2 className="text-xl font-medium">Which state are you in?</h2>
@@ -87,7 +82,7 @@ export function Questionnaire({ questions }: { questions: Question[] }) {
   const q = questions[step.index];
   const selected = answers[q.id] ?? [];
   const isLast = step.index === questions.length - 1;
-  const next = () => setStep(isLast ? { kind: "result" } : { kind: "question", index: step.index + 1 });
+  const next = () => (isLast ? finish() : setStep({ kind: "question", index: step.index + 1 }));
   const back = () =>
     setStep(step.index === 0 ? { kind: "state" } : { kind: "question", index: step.index - 1 });
 
@@ -146,8 +141,8 @@ export function Questionnaire({ questions }: { questions: Question[] }) {
           <button type="button" onClick={next} className="text-sm text-zinc-500 hover:underline">
             Skip
           </button>
-          <PrimaryButton onClick={next} disabled={selected.filter(Boolean).length === 0}>
-            {isLast ? "Find resources" : "Next"}
+          <PrimaryButton onClick={next} disabled={pending || selected.filter(Boolean).length === 0}>
+            {pending ? "Starting…" : isLast ? "Find resources" : "Next"}
           </PrimaryButton>
         </div>
       </div>
@@ -172,19 +167,25 @@ function ModeCard(props: { selected: boolean; onClick: () => void; title: string
   );
 }
 
+const primaryClass =
+  "inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
+
 export function PrimaryButton(props: {
   onClick: () => void;
   disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      disabled={props.disabled}
-      className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-    >
+    <button type="button" onClick={props.onClick} disabled={props.disabled} className={primaryClass}>
       {props.children}
     </button>
+  );
+}
+
+export function PrimaryLink(props: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={props.href} className={primaryClass}>
+      {props.children}
+    </Link>
   );
 }

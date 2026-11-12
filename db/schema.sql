@@ -32,3 +32,13 @@ create index if not exists resource_chunks_resource_idx on resource_chunks (reso
 create index if not exists resource_chunks_embedding_idx on resource_chunks using hnsw (embedding vector_cosine_ops);
 create index if not exists resource_chunks_tsv_idx on resource_chunks using gin (tsv);
 create index if not exists resources_status_idx on resources (index_status);
+
+-- One row per questionnaire submission. The answer is stored once the agent
+-- finishes so /results/[id] can be reloaded or shared without another call.
+create table if not exists runs (
+  id          text primary key,
+  profile     jsonb not null,
+  mode        text not null,                  -- links | summary
+  answer      jsonb,                          -- the assistant UIMessage, parts and citations included
+  created_at  timestamptz not null default now()
+);
