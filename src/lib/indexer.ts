@@ -53,7 +53,7 @@ export async function indexResource(id: string): Promise<IndexStatus> {
     const extracted = await extractFromUrl(row.url);
     body = extracted.text;
   } catch (err) {
-    fetchError = err instanceof Error ? err.message : String(err);
+    fetchError = describeError(err);
   }
 
   // Metadata goes into the first chunk's text so it contributes to search
@@ -165,4 +165,12 @@ async function hasMetadataChanged(r: Resource): Promise<boolean> {
     from resources where id = ${r.id}
   `;
   return row ? !row.same : true;
+}
+
+/** undici hides the useful part (ENOTFOUND, ECONNRESET, CERT_...) in `cause`. */
+function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause as { code?: string; message?: string } | undefined;
+  const detail = cause?.code ?? cause?.message;
+  return detail ? `${err.message} (${detail})` : err.message;
 }
