@@ -5,6 +5,7 @@
 import "./load-env";
 import { createClient } from "contentful-management";
 import type { ContentTypeProps, EditorInterfaceProps } from "contentful-management";
+import { INTERNATIONAL_TAG } from "../src/lib/states";
 
 type Fields = ContentTypeProps["fields"];
 
@@ -98,7 +99,7 @@ async function main() {
       { fieldId: "url", widgetId: "urlEditor", settings: { helpText: "Web page or PDF. Content is fetched and indexed on publish." } },
       { fieldId: "description", widgetId: "multipleLine", settings: { helpText: "What this resource covers. Used for search, so be specific." } },
       { fieldId: "state", widgetId: "singleLine", settings: { helpText: "Two-letter state code (VA). Leave blank for federal or general resources." } },
-      { fieldId: "tags", widgetId: "tagEditor", settings: { helpText: "Topics and audience, e.g. policy guidance, incentives, homeowner, regulator." } },
+      { fieldId: "tags", widgetId: "tagEditor", settings: { helpText: `Topics and audience, e.g. policy guidance, incentives, homeowner, regulator. Add "${INTERNATIONAL_TAG}" to resources about other countries so they are not treated as applying to every U.S. state.` } },
     ],
   };
 

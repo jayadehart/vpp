@@ -57,9 +57,11 @@ Leave `options` empty for a free-text question.
 
 See `src/lib/search.ts`. Candidates come from the top vector matches unioned
 with the top full-text matches. Each candidate's score is a weighted sum of
-vector similarity, text rank, and a state-match boost (resources with no state
-count as a match). Resource tags are indexed as text in the first chunk, so
-they influence search without special handling.
+vector similarity, text rank, and a state-match boost. A resource with no
+state counts as a match, since federal and general material applies in every
+state, unless it is tagged `international`: resources about other countries
+have no state either but get no boost. Otherwise resource tags are indexed as
+text in the first chunk, so they influence search without special handling.
 
 ## Scripts
 
@@ -69,6 +71,7 @@ they influence search without special handling.
 | `pnpm db:migrate`       | Apply `db/schema.sql`                            |
 | `pnpm reindex`          | Sync and index everything not yet indexed        |
 | `pnpm reindex --force`  | Reindex all resources                            |
+| `pnpm contentful:import <file.json>` | Create draft resources from a JSON file (`--dry-run` to preview) |
 | `pnpm test`             | Unit tests                                       |
 | `pnpm typecheck`        | TypeScript                                       |
 

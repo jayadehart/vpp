@@ -17,3 +17,10 @@ export const US_STATES: Array<{ code: string; name: string }> = [
   { code: "VT", name: "Vermont" }, { code: "VA", name: "Virginia" }, { code: "WA", name: "Washington" },
   { code: "WV", name: "West Virginia" }, { code: "WI", name: "Wisconsin" }, { code: "WY", name: "Wyoming" },
 ];
+
+/**
+ * Tag for a resource about a jurisdiction outside the United States. Such a
+ * resource has no state, but unlike a federal one it does not apply to every
+ * state, so search does not give it the state boost.
+ */
+export const INTERNATIONAL_TAG = "international";

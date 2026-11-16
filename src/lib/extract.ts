@@ -41,7 +41,14 @@ async function fromPdf(buf: Buffer): Promise<Extracted> {
 
 function fromHtml(html: string): Extracted {
   const $ = cheerio.load(html);
-  $("script, style, noscript, iframe, svg, nav, header, footer, aside, form").remove();
+  $("script, style, noscript, iframe, svg, nav, header, footer, aside").remove();
+  // Forms are usually search boxes and sign-ups, but ASP.NET WebForms sites
+  // wrap the entire page in one, so only drop a form that is a minor part of
+  // the page.
+  const bodyChars = $("body").text().length;
+  $("form").each((_, el) => {
+    if ($(el).text().length < bodyChars / 2) $(el).remove();
+  });
   const root = $("main, article, [role=main]").first();
   const scope = root.length ? root : $("body");
 

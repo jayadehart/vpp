@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { embedQuery, toVectorLiteral } from "./embeddings";
 import type { Profile } from "./profile";
+import { INTERNATIONAL_TAG } from "./states";
 
 export type SearchHit = {
   id: string;
@@ -15,8 +16,10 @@ export type SearchHit = {
 
 const CANDIDATES = 60;
 
-// Soft scoring weights. State boosts rather than filters, so a federal
-// resource (state null) still surfaces for a state-specific user.
+// Soft scoring weights. State boosts rather than filters. A resource for the
+// user's own state gets the boost, and so does a federal or general one (state
+// null), since it applies everywhere in the U.S. A resource tagged
+// international also has no state but applies to none, so it gets no boost.
 const W = {
   vector: 0.6,
   text: 0.2,
@@ -67,7 +70,10 @@ export async function searchResources(
         + c.text_score * ${W.text}::float8
         + case
             when ${state}::text is null then 0.0
-            when r.state is null or lower(r.state) = lower(${state}::text) then ${W.stateMatch}::float8
+            when lower(r.state) = lower(${state}::text) then ${W.stateMatch}::float8
+            when r.state is null and not exists (
+              select 1 from unnest(r.tags) as tag where lower(tag) = ${INTERNATIONAL_TAG}
+            ) then ${W.stateMatch}::float8
             else 0.0
           end as score
       from cand c

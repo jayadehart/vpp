@@ -11,6 +11,7 @@
     "test": "vitest run",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "contentful:setup": "tsx scripts/contentful-setup.ts",
+    "contentful:import": "tsx scripts/contentful-import.ts",
     "reindex": "tsx scripts/reindex.ts"
   },
   "dependencies": {
