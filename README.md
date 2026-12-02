@@ -55,13 +55,15 @@ Leave `options` empty for a free-text question.
 
 ## Search scoring
 
-See `src/lib/search.ts`. Candidates come from the top vector matches unioned
-with the top full-text matches. Each candidate's score is a weighted sum of
-vector similarity, text rank, and a state-match boost. A resource with no
-state counts as a match, since federal and general material applies in every
-state, unless it is tagged `international`: resources about other countries
-have no state either but get no boost. Otherwise resource tags are indexed as
-text in the first chunk, so they influence search without special handling.
+See `src/lib/search.ts`. Candidates come from the top vector matches, the top
+vector matches among the user's own state's resources, and the top full-text
+matches. Each candidate's score is a weighted sum of vector similarity, text
+rank, and a state boost. A resource for the user's own state gets the full
+boost. A resource with no state gets a smaller one, since federal and general
+material applies in every state, unless it is tagged `international`:
+resources about other countries have no state either but get no boost.
+Otherwise resource tags are indexed as text in the first chunk, so they
+influence search without special handling.
 
 ## Scripts
 

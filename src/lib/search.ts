@@ -17,13 +17,16 @@ export type SearchHit = {
 const CANDIDATES = 60;
 
 // Soft scoring weights. State boosts rather than filters. A resource for the
-// user's own state gets the boost, and so does a federal or general one (state
-// null), since it applies everywhere in the U.S. A resource tagged
-// international also has no state but applies to none, so it gets no boost.
+// user's own state gets the full boost. A federal or general one (state null)
+// applies everywhere in the U.S., so it gets a smaller boost: enough to beat
+// another state's resource, not enough to crowd out the user's own state. A
+// resource tagged international also has no state but applies to none, so it
+// gets no boost.
 const W = {
   vector: 0.6,
   text: 0.2,
   stateMatch: 0.15,
+  national: 0.1,
 };
 
 /**
@@ -43,11 +46,27 @@ export async function searchResources(
     with q as (
       select ${vector}::vector as v, websearch_to_tsquery('english', ${query}) as tsq
     ),
-    vec as (
+    nearest as (
       select c.id, c.resource_id, c.content, 1 - (c.embedding <=> q.v) as vec_score
       from resource_chunks c, q
       order by c.embedding <=> q.v
       limit ${CANDIDATES}
+    ),
+    -- Long national reports have hundreds of chunks and can fill every
+    -- candidate slot, so the user's own state's resources are always
+    -- considered alongside the nearest chunks overall.
+    own_state as (
+      select c.id, c.resource_id, c.content, 1 - (c.embedding <=> q.v) as vec_score
+      from resource_chunks c
+      join resources r on r.id = c.resource_id, q
+      where lower(r.state) = lower(${state}::text)
+      order by c.embedding <=> q.v
+      limit ${CANDIDATES}
+    ),
+    vec as (
+      select * from nearest
+      union
+      select * from own_state
     ),
     txt as (
       select c.id, c.resource_id, c.content, ts_rank_cd(c.tsv, q.tsq, 32) as text_score
@@ -73,7 +92,7 @@ export async function searchResources(
             when lower(r.state) = lower(${state}::text) then ${W.stateMatch}::float8
             when r.state is null and not exists (
               select 1 from unnest(r.tags) as tag where lower(tag) = ${INTERNATIONAL_TAG}
-            ) then ${W.stateMatch}::float8
+            ) then ${W.national}::float8
             else 0.0
           end as score
       from cand c
