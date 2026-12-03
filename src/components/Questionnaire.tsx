@@ -1,13 +1,20 @@
 "use client";
 
-import Link from "next/link";
+import Image from "next/image";
 import { useState, useTransition } from "react";
 import { startRun } from "@/app/actions";
 import type { Question } from "@/lib/contentful";
 import type { Mode, Profile } from "@/lib/profile";
 import { US_STATES } from "@/lib/states";
+import { Check, Sign, Stage } from "./Stage";
 
 type Step = { kind: "mode" } | { kind: "state" } | { kind: "question"; index: number };
+
+/** Labels are painted into the mode scene; these name the click targets over them. */
+const MODES: Array<{ mode: Mode; label: string }> = [
+  { mode: "links", label: "Just the links" },
+  { mode: "summary", label: "Summary + Links" },
+];
 
 export function Questionnaire({ questions }: { questions: Question[] }) {
   const [mode, setMode] = useState<Mode>("summary");
@@ -28,54 +35,52 @@ export function Questionnaire({ questions }: { questions: Question[] }) {
 
   if (step.kind === "mode") {
     return (
-      <div className="space-y-4">
-        <h2 className="text-lg font-medium">What would you like back?</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ModeCard
-            selected={mode === "links"}
-            onClick={() => setMode("links")}
-            title="Just the links"
-            body="A short list of the most relevant resources, picked for your situation."
-          />
-          <ModeCard
-            selected={mode === "summary"}
-            onClick={() => setMode("summary")}
-            title="Summary + links"
-            body="A plain-language synopsis of what the resources say, with citations."
-          />
-        </div>
-        <PrimaryButton onClick={() => setStep({ kind: "state" })}>Start</PrimaryButton>
-      </div>
+      <Stage scene="mode" question="What would you like back?">
+        {MODES.map((m) => (
+          <button
+            key={m.mode}
+            type="button"
+            aria-label={m.label}
+            aria-pressed={mode === m.mode}
+            onClick={() => setMode(m.mode)}
+            className={`hit card card-${m.mode}`}
+          >
+            {mode === m.mode && <Check />}
+          </button>
+        ))}
+        <button type="button" onClick={() => setStep({ kind: "state" })} className="pill next start">
+          Start
+        </button>
+      </Stage>
     );
   }
 
   if (step.kind === "state") {
     const next = () => (questions.length ? setStep({ kind: "question", index: 0 }) : finish());
     return (
-      <div className="space-y-6">
-        <h2 className="text-xl font-medium">Which state are you in?</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          We&apos;ll favor resources for your state, but national ones are included too.
-        </p>
-        <select
-          className="w-full rounded-lg border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
-          value={state ?? ""}
-          onChange={(e) => setState(e.target.value || null)}
-        >
-          <option value="">Not sure / not state specific</option>
-          {US_STATES.map((s) => (
-            <option key={s.code} value={s.code}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <div className="flex items-center justify-between">
-          <button type="button" onClick={() => setStep({ kind: "mode" })} className="text-sm text-zinc-500 hover:underline">
-            Back
-          </button>
-          <PrimaryButton onClick={next}>Next</PrimaryButton>
+      <Stage scene="road" question="Which state are you in?">
+        <div className="col col-state">
+          <div className="field">
+            <select className="input" value={state ?? ""} onChange={(e) => setState(e.target.value || null)}>
+              <option value="">Not sure / not state specific</option>
+              {US_STATES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <p className="help">We&apos;ll favor resources for your state, but national ones are included too.</p>
+          </div>
+          <div className="nav">
+            <button type="button" onClick={() => setStep({ kind: "mode" })} className="pill back">
+              Back
+            </button>
+            <button type="button" onClick={next} className="pill next">
+              Next
+            </button>
+          </div>
         </div>
-      </div>
+      </Stage>
     );
   }
 
@@ -98,94 +103,119 @@ export function Questionnaire({ questions }: { questions: Question[] }) {
     });
   };
 
-  return (
-    <div className="space-y-6">
-      <p className="text-xs uppercase tracking-wide text-zinc-500">
-        Question {step.index + 1} of {questions.length}
-      </p>
-      <h2 className="text-xl font-medium">{q.text}</h2>
-      {q.helpText && <p className="text-sm text-zinc-600 dark:text-zinc-400">{q.helpText}</p>}
+  const count = (
+    <p className="count">
+      Question {step.index + 1} of {questions.length}
+    </p>
+  );
+  const nav = (
+    <div className="nav">
+      <button type="button" onClick={back} className="pill back">
+        Back
+      </button>
+      <button type="button" onClick={next} className="pill skip">
+        Skip
+      </button>
+      <button
+        type="button"
+        onClick={next}
+        disabled={pending || selected.filter(Boolean).length === 0}
+        className="pill next"
+      >
+        {pending ? "Starting…" : isLast ? "Find resources" : "Next"}
+      </button>
+    </div>
+  );
 
-      {q.options.length ? (
-        <div className="grid gap-2">
-          {q.options.map((opt) => (
+  // The role scene has four loops painted into it, in the order of the options.
+  if (q.display === "interchange" && q.options.length === 4) {
+    return (
+      <Stage scene="role" question={q.text}>
+        {q.options.map((opt, i) => (
+          <button
+            key={opt}
+            type="button"
+            aria-label={opt}
+            aria-pressed={selected.includes(opt)}
+            onClick={() => toggle(opt)}
+            className={`hit petal-${i}`}
+          >
+            {selected.includes(opt) && <Check />}
+          </button>
+        ))}
+        <div className="role-foot">
+          {count}
+          {nav}
+        </div>
+      </Stage>
+    );
+  }
+
+  if (q.display === "signs" && q.options.length <= 4) {
+    return (
+      <Stage scene="road" question={q.text}>
+        <div className="signs-count">
+          {count}
+          {q.helpText && <p className="help">{q.helpText}</p>}
+        </div>
+        <div className="strip" />
+        <div className="signs">
+          {q.options.map((opt, i) => (
             <button
               key={opt}
               type="button"
+              aria-pressed={selected.includes(opt)}
               onClick={() => toggle(opt)}
-              className={`rounded-lg border px-4 py-3 text-left transition ${
-                selected.includes(opt)
-                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                  : "border-zinc-300 hover:border-zinc-500 dark:border-zinc-700"
-              }`}
+              className="slot"
             >
-              {opt}
+              <Sign label={opt} number={i + 1} />
+              {selected.includes(opt) && <Check />}
             </button>
           ))}
         </div>
-      ) : (
-        <textarea
-          className="w-full rounded-lg border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
-          rows={3}
-          value={selected[0] ?? ""}
-          onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: [e.target.value] }))}
-          placeholder="Type your answer"
-        />
+        <div className="signs-nav">{nav}</div>
+      </Stage>
+    );
+  }
+
+  return (
+    <Stage scene="road" question={q.text}>
+      {q.signLabel && (
+        <>
+          <Image className="road-art" src="/design/road-art.png" alt="" width={1284} height={825} loading="eager" />
+          <Sign className="sign-stop" label={q.signLabel} number={q.signNumber} />
+        </>
       )}
-
-      <div className="flex items-center justify-between">
-        <button type="button" onClick={back} className="text-sm text-zinc-500 hover:underline">
-          Back
-        </button>
-        <div className="flex gap-2">
-          <button type="button" onClick={next} className="text-sm text-zinc-500 hover:underline">
-            Skip
-          </button>
-          <PrimaryButton onClick={next} disabled={pending || selected.filter(Boolean).length === 0}>
-            {pending ? "Starting…" : isLast ? "Find resources" : "Next"}
-          </PrimaryButton>
-        </div>
+      <div className="col">
+        {count}
+        {q.helpText && <p className="help">{q.helpText}</p>}
+        {q.options.length ? (
+          <div className="tiles">
+            {q.options.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                aria-pressed={selected.includes(opt)}
+                onClick={() => toggle(opt)}
+                className="tile"
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="field">
+            <textarea
+              className="input"
+              rows={3}
+              value={selected[0] ?? ""}
+              onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: [e.target.value] }))}
+              placeholder="Type your answer"
+            />
+          </div>
+        )}
+        {nav}
       </div>
-    </div>
-  );
-}
-
-function ModeCard(props: { selected: boolean; onClick: () => void; title: string; body: string }) {
-  return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      className={`rounded-lg border p-4 text-left transition ${
-        props.selected
-          ? "border-zinc-900 ring-2 ring-zinc-900 dark:border-zinc-100 dark:ring-zinc-100"
-          : "border-zinc-300 hover:border-zinc-500 dark:border-zinc-700"
-      }`}
-    >
-      <div className="font-medium">{props.title}</div>
-      <div className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{props.body}</div>
-    </button>
-  );
-}
-
-const primaryClass =
-  "inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
-
-export function PrimaryButton(props: {
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button type="button" onClick={props.onClick} disabled={props.disabled} className={primaryClass}>
-      {props.children}
-    </button>
-  );
-}
-
-export function PrimaryLink(props: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={props.href} className={primaryClass}>
-      {props.children}
-    </Link>
+    </Stage>
   );
 }

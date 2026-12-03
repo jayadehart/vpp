@@ -1,26 +1,479 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-oswald);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * Every screen is one 16:10 stage (see Stage.tsx). Positions and sizes inside
+ * it are in cqw so they scale with the stage, and are read off the designer's
+ * 2420px-wide mockups: 1cqw = 24.2px there.
+ */
+@layer components {
+  .stage-wrap {
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(#345890, #83a591);
   }
-}
+  .stage-wrap[data-scene="destination"] {
+    background: linear-gradient(#6891c0, #a4b8a1);
+  }
+  .stage {
+    position: relative;
+    width: min(100vw, 160dvh);
+    aspect-ratio: 16 / 10;
+    container-type: inline-size;
+    overflow: hidden;
+    font-family: var(--font-display), "Arial Narrow", Arial, sans-serif;
+    color: #1d1d1e;
+  }
+  .stage > * {
+    position: absolute;
+  }
+  .stage :focus-visible {
+    outline: 0.25cqw solid #fff;
+    outline-offset: 0.2cqw;
+  }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* Header of the road scene. The other scenes have it painted into the image. */
+  .wash {
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(52, 88, 144, 0.88) 0%,
+      rgba(74, 110, 150, 0.5) 22%,
+      rgba(120, 156, 140, 0) 52%,
+      rgba(131, 165, 145, 0.35) 100%
+    );
+  }
+  .tri {
+    left: 1.82cqw;
+    top: 8.39cqw;
+    width: 7.89cqw;
+    height: 11.78cqw;
+  }
+  .tri::before,
+  .tri::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #57a6b3;
+    opacity: 0.8;
+  }
+  .tri::before {
+    clip-path: polygon(8.4% 0, 100% 49.8%, 8.4% 100%);
+  }
+  .tri::after {
+    clip-path: polygon(0 17.5%, 57% 48%, 0 79%);
+  }
+  .wordmark {
+    left: 9.92cqw;
+    top: 11.07cqw;
+    width: 47.19cqw;
+    height: auto;
+  }
+  .q {
+    left: 10.74cqw;
+    top: 17.5cqw;
+    max-width: 82cqw;
+    font-size: 2.85cqw;
+    font-weight: 600;
+    line-height: 1.1;
+    color: #fff;
+  }
+
+  /* Controls */
+  .count {
+    font-size: 1.15cqw;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 0.9cqw;
+  }
+  .pill {
+    font-size: 1.7cqw;
+    line-height: 1;
+    padding: 0.62cqw 1.5cqw 0.7cqw;
+    border-radius: 0.37cqw;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .pill:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .pill.back {
+    background: rgba(111, 112, 108, 0.78);
+  }
+  .pill.skip {
+    background: rgba(74, 95, 128, 0.62);
+  }
+  .pill.next {
+    background: rgba(228, 172, 98, 0.92);
+  }
+  .check {
+    position: absolute;
+    z-index: 2;
+    width: 2.5cqw;
+    height: 2.5cqw;
+    border-radius: 50%;
+    background: #fff;
+    color: #254d51;
+    font-size: 1.6cqw;
+    font-weight: 600;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0.1cqw 0.4cqw rgba(0, 0, 0, 0.3);
+  }
+
+  /* Click targets over artwork that is painted into the scene image */
+  .hit {
+    cursor: pointer;
+  }
+  .card {
+    left: 10.6cqw;
+    width: 20.7cqw;
+    height: 8.35cqw;
+    border: 0.28cqw solid transparent;
+    border-radius: 0.6cqw;
+  }
+  .card[aria-pressed="true"] {
+    border-color: #fff;
+  }
+  .card .check {
+    right: -1.1cqw;
+    top: -1.05cqw;
+  }
+  .card-links {
+    top: 27.55cqw;
+  }
+  .card-summary {
+    top: 37.85cqw;
+  }
+  .start {
+    left: 10.87cqw;
+    top: 48.8cqw;
+  }
+  .petal-0 {
+    left: 26.65cqw;
+    top: 28.51cqw;
+    width: 8.47cqw;
+    height: 8.26cqw;
+    border-radius: 50% 50% 0 50%;
+  }
+  .petal-1 {
+    left: 40.7cqw;
+    top: 28.51cqw;
+    width: 8.47cqw;
+    height: 8.26cqw;
+    border-radius: 50% 50% 50% 0;
+  }
+  .petal-2 {
+    left: 26.86cqw;
+    top: 42.15cqw;
+    width: 8.06cqw;
+    height: 7.85cqw;
+    border-radius: 50% 0 50% 50%;
+  }
+  .petal-3 {
+    left: 40.91cqw;
+    top: 42.15cqw;
+    width: 8.26cqw;
+    height: 7.85cqw;
+    border-radius: 0 50% 50% 50%;
+  }
+  .petal-0 .check {
+    left: -1.05cqw;
+    top: -0.9cqw;
+  }
+  .petal-1 .check {
+    right: -1.05cqw;
+    top: -0.9cqw;
+  }
+  .petal-2 .check {
+    left: -1.05cqw;
+    bottom: -0.9cqw;
+  }
+  .petal-3 .check {
+    right: -1.05cqw;
+    bottom: -0.9cqw;
+  }
+  .role-foot {
+    left: 10.83cqw;
+    top: 55.2cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4cqw;
+  }
+
+  /* Left column of the road scene */
+  .col {
+    left: 10.83cqw;
+    top: 25.6cqw;
+    width: 35.4cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1cqw;
+  }
+  .col-state {
+    top: 27.8cqw;
+    width: 31cqw;
+  }
+  .help {
+    font-size: 1.3cqw;
+    line-height: 1.25;
+  }
+  .col > .help,
+  .signs-count > .help {
+    color: #fff;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7cqw;
+    max-height: 27.1cqw;
+    overflow-y: auto;
+  }
+  .tile {
+    background: rgba(74, 95, 128, 0.6);
+    border-radius: 0.37cqw;
+    padding: 0.7cqw 1.1cqw;
+    font-size: 1.5cqw;
+    line-height: 1.15;
+    min-height: 4.85cqw;
+    text-align: left;
+    color: #20272b;
+    cursor: pointer;
+  }
+  .tile[aria-pressed="true"] {
+    background: rgba(224, 170, 102, 0.9);
+  }
+  .field {
+    background: rgba(74, 95, 128, 0.6);
+    border-radius: 0.37cqw;
+    padding: 1.5cqw 1.6cqw 1.6cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 1cqw;
+    color: #20272b;
+  }
+  .input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.88);
+    border-radius: 0.3cqw;
+    padding: 0.7cqw 1.1cqw;
+    font-size: 1.75cqw;
+  }
+
+  /* Highway sign and road, redrawn from the mode mockup */
+  .sign {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #254d51;
+    border: 0.74cqw solid #6b9289;
+    border-radius: 1.9cqw;
+    padding: 1cqw 0.5cqw 3.5cqw;
+    color: #fff;
+    font-size: 2.45cqw;
+    font-weight: 500;
+    line-height: 1.08;
+    text-align: center;
+  }
+  .sign::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.5cqw;
+    background: #8a7a5a;
+  }
+  .sign svg {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    bottom: -0.1cqw;
+    width: 5.66cqw;
+    height: 3.9cqw;
+    transform: translateX(-50%);
+  }
+  .road-art {
+    left: 46.49cqw;
+    top: 28.1cqw;
+    width: 53.51cqw;
+    height: auto;
+  }
+  /* Covers the sign that is painted into road-art.png. Anchored at its base so a two-line label grows upward. */
+  .sign-stop {
+    position: absolute;
+    left: 48.76cqw;
+    bottom: 25.37cqw;
+    width: 16.74cqw;
+    min-height: 8.7cqw;
+    font-size: 2cqw;
+  }
+
+  /* Signs layout: the options stand on a straight stretch of road */
+  .signs-count {
+    left: 10.83cqw;
+    top: 26.2cqw;
+  }
+  .strip {
+    left: 0;
+    right: 0;
+    top: 43.6cqw;
+    height: 4.9cqw;
+    background: #545d76;
+  }
+  .strip::after {
+    content: "";
+    position: absolute;
+    left: 1.5cqw;
+    right: 1.5cqw;
+    top: 50%;
+    height: 0.56cqw;
+    transform: translateY(-50%);
+    background: repeating-linear-gradient(90deg, #eca14f 0 1.9cqw, transparent 1.9cqw 3.4cqw);
+  }
+  .signs {
+    left: 10.83cqw;
+    top: 31.3cqw;
+    height: 13.1cqw;
+    display: grid;
+    grid-template-columns: repeat(4, 16.74cqw);
+    gap: 2.6cqw;
+  }
+  .slot {
+    position: relative;
+    cursor: pointer;
+  }
+  .slot .sign {
+    position: absolute;
+    inset: 0;
+    font-size: 2.3cqw;
+    padding-bottom: 4.6cqw;
+  }
+  .slot[aria-pressed="true"] .sign {
+    border-color: #eca14f;
+  }
+  .slot .check {
+    right: -0.9cqw;
+    top: -0.9cqw;
+  }
+  .signs-nav {
+    left: 10.83cqw;
+    top: 51.6cqw;
+  }
+
+  /* Results, inside the panel painted into the destination image (15.75cqw to 59.1cqw down). */
+  .report-title {
+    left: 19.1cqw;
+    top: 16.6cqw;
+    font-size: 2.5cqw;
+    line-height: 1;
+  }
+  .status {
+    left: 19.2cqw;
+    top: 20.3cqw;
+    font-size: 1.6cqw;
+    color: #17181a;
+  }
+  .report {
+    left: 19.2cqw;
+    top: 20cqw;
+    width: 60cqw;
+    height: 38.2cqw;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(23, 24, 26, 0.4) transparent;
+    padding-right: 1.2cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9cqw;
+    font-family: var(--font-sans), Arial, sans-serif;
+    font-size: 1.24cqw;
+    line-height: 1.38;
+    color: #17181a;
+  }
+  .report a {
+    color: #0f3438;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+  .report :is(h1, h2, h3, h4) {
+    font-weight: 600;
+  }
+  .report ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  .report ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .report .error {
+    color: #7a1f1f;
+    font-weight: 600;
+  }
+  .report .sources {
+    list-style: none;
+    padding: 0;
+  }
+  .report .sources h3 {
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.15cqw;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 0.4cqw;
+  }
+  .report .uncited {
+    opacity: 0.6;
+  }
+  .foot {
+    /* Beside the report, in the panel's free strip above the painted sign. */
+    left: 81.2cqw;
+    top: 20cqw;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.2cqw;
+  }
+  .profile {
+    position: relative;
+    font-size: 1.4cqw;
+  }
+  .profile summary {
+    cursor: pointer;
+  }
+  .profile pre {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 0.6cqw;
+    width: 34cqw;
+    max-height: 18cqw;
+    overflow: auto;
+    white-space: pre-wrap;
+    background: rgba(240, 240, 238, 0.96);
+    border-radius: 0.37cqw;
+    padding: 1cqw 1.2cqw;
+    font-family: var(--font-sans), Arial, sans-serif;
+    font-size: 1.15cqw;
+    line-height: 1.4;
+  }
 }

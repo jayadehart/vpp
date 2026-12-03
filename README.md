@@ -53,6 +53,19 @@ and the search query as-is.
 
 Leave `options` empty for a free-text question.
 
+Each question is drawn as a list of tiles unless its `display` field says
+otherwise:
+
+- `interchange` uses the designer's role screen. The four loops and their
+  labels are painted into `public/design/role.jpg`, so this only fits the role
+  question as currently worded, with its four options in the order top left,
+  top right, bottom left, bottom right. Changing those options means replacing
+  the image.
+- `signs` shows up to four options as numbered highway signs.
+
+A list question can also set `signLabel` and `signNumber` to show a highway
+sign beside the options.
+
 ## Search scoring
 
 See `src/lib/search.ts`. Candidates come from the top vector matches, the top

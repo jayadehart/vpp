@@ -5,12 +5,24 @@ import { requireEnv } from "./env";
 export const QUESTIONS_TAG = "questions";
 export const RESOURCES_TAG = "resources";
 
+/**
+ * How a question is drawn. `interchange` uses the role scene, whose four loops
+ * and their labels are painted into the image, so it only suits the role
+ * question as currently worded. `signs` shows up to four options as highway
+ * signs. Anything else falls back to `list`.
+ */
+export const QUESTION_DISPLAYS = ["list", "interchange", "signs"] as const;
+export type QuestionDisplay = (typeof QUESTION_DISPLAYS)[number];
+
 export type QuestionSkeleton = EntrySkeletonType<
   {
     text: EntryFieldTypes.Symbol;
     helpText?: EntryFieldTypes.Text;
     options?: EntryFieldTypes.Array<EntryFieldTypes.Symbol>;
     allowMultiple?: EntryFieldTypes.Boolean;
+    display?: EntryFieldTypes.Symbol<QuestionDisplay>;
+    signLabel?: EntryFieldTypes.Symbol;
+    signNumber?: EntryFieldTypes.Integer;
   },
   "question"
 >;
@@ -32,6 +44,10 @@ export type Question = {
   helpText: string | null;
   options: string[];
   allowMultiple: boolean;
+  display: QuestionDisplay;
+  /** Text and number for the highway sign beside a `list` question. No label, no sign. */
+  signLabel: string | null;
+  signNumber: number | null;
 };
 
 export type Resource = {
@@ -72,6 +88,9 @@ export async function getQuestions(): Promise<Question[]> {
     helpText: e.fields.helpText ?? null,
     options: e.fields.options ?? [],
     allowMultiple: e.fields.allowMultiple ?? false,
+    display: e.fields.display ?? "list",
+    signLabel: e.fields.signLabel ?? null,
+    signNumber: e.fields.signNumber ?? null,
   }));
 }
 

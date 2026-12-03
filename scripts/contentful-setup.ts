@@ -5,6 +5,7 @@
 import "./load-env";
 import { createClient } from "contentful-management";
 import type { ContentTypeProps, EditorInterfaceProps } from "contentful-management";
+import { QUESTION_DISPLAYS } from "../src/lib/contentful";
 import { INTERNATIONAL_TAG } from "../src/lib/states";
 
 type Fields = ContentTypeProps["fields"];
@@ -21,6 +22,16 @@ const questionFields: Fields = [
     items: { type: "Symbol", validations: [] },
   },
   { id: "allowMultiple", name: "Allow multiple answers", type: "Boolean", required: false, localized: false },
+  {
+    id: "display",
+    name: "Screen layout",
+    type: "Symbol",
+    required: false,
+    localized: false,
+    validations: [{ in: [...QUESTION_DISPLAYS] }],
+  },
+  { id: "signLabel", name: "Road sign label", type: "Symbol", required: false, localized: false },
+  { id: "signNumber", name: "Road sign number", type: "Integer", required: false, localized: false },
 ];
 
 const resourceFields: Fields = [
@@ -93,6 +104,9 @@ async function main() {
       { fieldId: "helpText", widgetId: "multipleLine" },
       { fieldId: "options", widgetId: "tagEditor", settings: { helpText: "Answer choices. Leave empty to show a free-text box." } },
       { fieldId: "allowMultiple", widgetId: "boolean" },
+      { fieldId: "display", widgetId: "dropdown", settings: { helpText: "Leave empty for the standard list. \"interchange\" is the role screen and needs exactly four options, in the order top left, top right, bottom left, bottom right. \"signs\" shows up to four options as highway signs." } },
+      { fieldId: "signLabel", widgetId: "singleLine", settings: { helpText: "Standard list only: text for the highway sign beside the options. Leave empty for no sign." } },
+      { fieldId: "signNumber", widgetId: "numberEditor", settings: { helpText: "Number shown in the arrow under the sign." } },
     ],
     resource: [
       { fieldId: "title", widgetId: "singleLine" },

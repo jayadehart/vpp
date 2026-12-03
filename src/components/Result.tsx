@@ -2,27 +2,16 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import Link from "next/link";
 import { useEffect, useMemo } from "react";
 import Markdown from "react-markdown";
 import type { AgentDocument, AgentUIMessage } from "@/lib/agent";
 import { describeProfile } from "@/lib/profile";
 import type { Run } from "@/lib/runs";
-import { PrimaryLink } from "./Questionnaire";
 
+/** Rendered inside the destination Stage; everything here sits in its Final Report panel. */
 export function Result({ run }: { run: Run }) {
-  return (
-    <div className="space-y-6">
-      <details className="text-sm text-zinc-500">
-        <summary className="cursor-pointer">Your profile</summary>
-        <pre className="mt-2 whitespace-pre-wrap font-sans">{describeProfile(run.profile)}</pre>
-      </details>
-      {run.answer ? (
-        <Answer run={run} messages={[run.answer]} working={false} />
-      ) : (
-        <StreamingAnswer run={run} />
-      )}
-    </div>
-  );
+  return run.answer ? <Answer run={run} messages={[run.answer]} working={false} /> : <StreamingAnswer run={run} />;
 }
 
 /** First visit: ask the agent for this run. The server stores the answer when the stream ends. */
@@ -43,19 +32,11 @@ function StreamingAnswer({ run }: { run: Run }) {
 
   const working = status === "submitted" || status === "streaming";
 
-  return (
-    <>
-      {error && (
-        <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-          Something went wrong: {error.message}
-        </p>
-      )}
-      <Answer run={run} messages={messages} working={working} />
-    </>
-  );
+  return <Answer run={run} messages={messages} working={working} error={error?.message} />;
 }
 
-function Answer({ run, messages, working }: { run: Run; messages: AgentUIMessage[]; working: boolean }) {
+function Answer(props: { run: Run; messages: AgentUIMessage[]; working: boolean; error?: string }) {
+  const { run, messages, working, error } = props;
   const { documents, markdown, cited } = useMemo(() => {
     const parts = messages.filter((m) => m.role === "assistant").flatMap((m) => m.parts);
     const documents: AgentDocument[] =
@@ -65,35 +46,45 @@ function Answer({ run, messages, working }: { run: Run; messages: AgentUIMessage
 
   return (
     <>
-      {working && documents.length > 0 && !markdown && (
-        <p className="text-sm text-zinc-500">Reading {documents.length} resources…</p>
+      {working && !markdown && (
+        <p className="status">{documents.length ? `Reading ${documents.length} resources…` : "Searching…"}</p>
       )}
-      {working && documents.length === 0 && <p className="text-sm text-zinc-500">Searching…</p>}
 
-      {markdown && (
-        <div className="prose prose-zinc max-w-none dark:prose-invert">
+      {(markdown || error) && (
+        <div className="report">
+          {error && <p className="error">Something went wrong: {error}</p>}
           <Markdown>{markdown}</Markdown>
+
+          {!working && run.mode === "summary" && documents.length > 0 && (
+            <section className="sources">
+              <h3>Resources</h3>
+              <ol className="sources">
+                {documents.map((d) => (
+                  <li key={d.id} className={cited.has(d.index) ? "" : "uncited"}>
+                    <span className="tabular-nums">[{d.index + 1}]</span>{" "}
+                    <a href={d.url} target="_blank" rel="noreferrer">
+                      {d.title}
+                    </a>
+                    {!cited.has(d.index) && " (read, not cited)"}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
       )}
 
-      {!working && run.mode === "summary" && documents.length > 0 && (
-        <section>
-          <h3 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Resources</h3>
-          <ol className="mt-2 space-y-1 text-sm">
-            {documents.map((d) => (
-              <li key={d.id} className={cited.has(d.index) ? "" : "text-zinc-400"}>
-                <span className="mr-2 tabular-nums">[{d.index + 1}]</span>
-                <a href={d.url} target="_blank" rel="noreferrer" className="underline">
-                  {d.title}
-                </a>
-                {!cited.has(d.index) && <span className="ml-2 text-xs">(read, not cited)</span>}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {!working && <PrimaryLink href="/">Start over</PrimaryLink>}
+      <div className="foot">
+        {!working && (
+          <Link href="/" className="pill next">
+            Start over
+          </Link>
+        )}
+        <details className="profile">
+          <summary>Your profile</summary>
+          <pre>{describeProfile(run.profile)}</pre>
+        </details>
+      </div>
     </>
   );
 }
